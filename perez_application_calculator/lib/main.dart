@@ -1,28 +1,33 @@
 import 'package:material_ui/material_ui.dart';
 
-void main() {
-  runApp(const CalculatorApp());
-}
+void main() => runApp(const CalculatorApp());
+
+const _ink = Color(0xFF252A3A);
+const _accent = Color(0xFF5267D8);
+const _ops = ['÷', '×', '−', '+'];
+const _utils = ['AC', '+/−', '%', '⌫'];
+const _rows = [
+  ['AC', '+/−', '%', '÷'],
+  ['7', '8', '9', '×'],
+  ['4', '5', '6', '−'],
+  ['1', '2', '3', '+'],
+  ['0', '.', '⌫', '='],
+];
 
 class CalculatorApp extends StatelessWidget {
   const CalculatorApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Calculator',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFFF5F6FA),
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF5267D8),
-          brightness: Brightness.light,
-        ),
-      ),
-      home: const CalculatorPage(),
-    );
-  }
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Calculator',
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(
+      useMaterial3: true,
+      scaffoldBackgroundColor: const Color(0xFFF5F6FA),
+      colorScheme: ColorScheme.fromSeed(seedColor: _accent),
+    ),
+    home: const CalculatorPage(),
+  );
 }
 
 class CalculatorPage extends StatefulWidget {
@@ -33,317 +38,227 @@ class CalculatorPage extends StatefulWidget {
 }
 
 class _CalculatorPageState extends State<CalculatorPage> {
-  String _display = '0';
-  String _expression = '';
-  double? _storedValue;
-  String? _operator;
-  bool _replaceDisplay = true;
-  bool _hasError = false;
+  String _display = '0', _expression = '';
+  String? _op;
+  double? _stored;
+  bool _replace = true, _error = false;
 
-  void _input(String value) {
-    setState(() {
-      if (_hasError || _replaceDisplay) {
-        if (_operator == null) _expression = '';
-        _display = value == '.' ? '0.' : value;
-        _replaceDisplay = false;
-        _hasError = false;
-        return;
-      }
+  double get _current => double.tryParse(_display) ?? 0;
 
-      if (value == '.' && _display.contains('.')) return;
-      if (_display == '0' && value != '.') {
-        _display = value;
-      } else {
-        _display += value;
-      }
-    });
-  }
-
-  void _chooseOperator(String operator) {
-    setState(() {
-      if (_hasError) _clear();
-      final value = double.tryParse(_display) ?? 0;
-      if (_operator != null && !_replaceDisplay) {
-        _calculate();
-      } else {
-        _storedValue = value;
-      }
-      _operator = operator;
-      _expression = '${_format(_storedValue!)} $operator';
-      _replaceDisplay = true;
-    });
-  }
-
-  void _equals() {
-    if (_operator == null || _storedValue == null || _hasError) return;
-    setState(() {
-      final left = _storedValue!;
-      final right = double.tryParse(_display) ?? 0;
-      final operation = _operator!;
-      _expression = '${_format(left)} $operation ${_format(right)} =';
-      _calculate();
-      _operator = null;
-      _storedValue = null;
-      _replaceDisplay = true;
-    });
-  }
-
-  void _calculate() {
-    final left = _storedValue!;
-    final right = double.tryParse(_display) ?? 0;
-    double result;
-    switch (_operator) {
-      case '+':
-        result = left + right;
-      case '−':
-        result = left - right;
-      case '×':
-        result = left * right;
-      case '÷':
-        if (right == 0) {
-          _display = 'Cannot divide by zero';
-          _hasError = true;
-          _operator = null;
-          _storedValue = null;
-          return;
-        }
-        result = left / right;
-      default:
-        return;
-    }
-    _display = _format(result);
-    _storedValue = result;
-    _hasError = false;
+  String _fmt(double v) {
+    if (!v.isFinite) return 'Error';
+    if (v == v.roundToDouble()) return v.toInt().toString();
+    return v.toStringAsPrecision(10).replaceFirst(RegExp(r'\.?0+$'), '');
   }
 
   void _clear() {
     _display = '0';
     _expression = '';
-    _storedValue = null;
-    _operator = null;
-    _replaceDisplay = true;
-    _hasError = false;
+    _stored = _op = null;
+    _replace = true;
+    _error = false;
   }
 
-  void _backspace() {
-    setState(() {
-      if (_hasError) {
-        _clear();
-      } else if (!_replaceDisplay) {
-        _display = _display.length > 1
-            ? _display.substring(0, _display.length - 1)
-            : '0';
-        if (_display == '-') _display = '0';
-      }
-    });
-  }
-
-  void _toggleSign() {
-    setState(() {
-      if (!_hasError && _display != '0') {
-        _display = _display.startsWith('-')
-            ? _display.substring(1)
-            : '-$_display';
-      }
-    });
-  }
-
-  void _percent() {
-    setState(() {
-      if (!_hasError) {
-        final value = (double.tryParse(_display) ?? 0) / 100;
-        _display = _format(value);
-        _replaceDisplay = true;
-      }
-    });
-  }
-
-  String _format(double value) {
-    if (!value.isFinite) return 'Error';
-    if (value == value.roundToDouble()) return value.toInt().toString();
-    return value.toStringAsPrecision(10).replaceFirst(RegExp(r'\.?0+$'), '');
-  }
-
-  void _onKeyPressed(String key) {
-    switch (key) {
-      case 'AC':
-        setState(_clear);
-        return;
-      case '⌫':
-        _backspace();
-        return;
-      case '+/−':
-        _toggleSign();
-        return;
-      case '%':
-        _percent();
-        return;
-      case '+':
-      case '−':
-      case '×':
-      case '÷':
-        _chooseOperator(key);
-        return;
-      case '=':
-        _equals();
-        return;
-      case '.':
-        _input(key);
-        return;
-      default:
-        _input(key);
-        return;
+  void _calculate() {
+    final l = _stored!, r = _current;
+    if (_op == '÷' && r == 0) {
+      _display = 'Cannot divide by zero';
+      _error = true;
+      _stored = _op = null;
+      return;
     }
+    _stored = switch (_op) {
+      '+' => l + r,
+      '−' => l - r,
+      '×' => l * r,
+      _ => l / r,
+    };
+    _display = _fmt(_stored!);
   }
+
+  void _press(String k) => setState(() {
+    switch (k) {
+      case 'AC':
+        _clear();
+      case '⌫':
+        if (_error) {
+          _clear();
+        } else if (!_replace) {
+          _display = _display.length > 1
+              ? _display.substring(0, _display.length - 1)
+              : '0';
+          if (_display == '-') _display = '0';
+        }
+      case '+/−':
+        if (!_error && _display != '0') {
+          _display = _display.startsWith('-')
+              ? _display.substring(1)
+              : '-$_display';
+        }
+      case '%':
+        if (!_error) {
+          _display = _fmt(_current / 100);
+          _replace = true;
+        }
+      case '+' || '−' || '×' || '÷':
+        if (_error) _clear();
+        if (_op != null && !_replace) {
+          _calculate();
+          if (_error) return;
+        } else {
+          _stored = _current;
+        }
+        _op = k;
+        _expression = '${_fmt(_stored!)} $k';
+        _replace = true;
+      case '=':
+        if (_op == null || _stored == null || _error) return;
+        _expression = '${_fmt(_stored!)} $_op ${_fmt(_current)} =';
+        _calculate();
+        _op = _stored = null;
+        _replace = true;
+      default: // digits and '.'
+        if (_error || _replace) {
+          if (_op == null) _expression = '';
+          _display = k == '.' ? '0.' : k;
+          _replace = _error = false;
+        } else if (k != '.' || !_display.contains('.')) {
+          _display = _display == '0' && k != '.' ? k : _display + k;
+        }
+    }
+  });
 
   @override
-  Widget build(BuildContext context) {
-    final rows = <List<String>>[
-      ['AC', '+/−', '%', '÷'],
-      ['7', '8', '9', '×'],
-      ['4', '5', '6', '−'],
-      ['1', '2', '3', '+'],
-      ['0', '.', '⌫', '='],
-    ];
-
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
-              child: Column(
-                children: [
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(vertical: 12),
-                      child: Text(
-                        'Calculator',
-                        style: TextStyle(
-                          color: Color(0xFF252A3A),
-                          fontSize: 20,
-                          fontWeight: FontWeight.w600,
-                        ),
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+            child: Column(
+              children: [
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(vertical: 12),
+                    child: Text(
+                      'Calculator',
+                      style: TextStyle(
+                        color: _ink,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                  Expanded(
-                    flex: 3,
-                    child: Container(
-                      width: double.infinity,
-                      alignment: Alignment.bottomRight,
-                      padding: const EdgeInsets.fromLTRB(24, 24, 24, 30),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(28),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            _expression,
-                            key: const ValueKey('calculator-expression'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFF8A90A2),
-                              fontSize: 20,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerRight,
-                            child: Text(
-                              _display,
-                              key: const ValueKey('calculator-display'),
-                              style: const TextStyle(
-                                color: Color(0xFF252A3A),
-                                fontSize: 56,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(24, 24, 24, 30),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(28),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-                  Expanded(
-                    flex: 5,
                     child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        for (final row in rows)
-                          Expanded(
-                            child: Row(
-                              children: [
-                                for (var index = 0; index < row.length; index++)
-                                  Expanded(
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(5),
-                                      child: _CalculatorButton(
-                                        label: row[index],
-                                        onPressed: () =>
-                                            _onKeyPressed(row[index]),
-                                      ),
-                                    ),
-                                  ),
-                              ],
+                        Text(
+                          _expression,
+                          key: const ValueKey('calculator-expression'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFF8A90A2),
+                            fontSize: 20,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(
+                            _display,
+                            key: const ValueKey('calculator-display'),
+                            style: const TextStyle(
+                              color: _ink,
+                              fontSize: 56,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
+                        ),
                       ],
                     ),
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 16),
+                Expanded(
+                  flex: 5,
+                  child: Column(
+                    children: [
+                      for (final row in _rows)
+                        Expanded(
+                          child: Row(
+                            children: [
+                              for (final key in row)
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(5),
+                                    child: _Key(key, () => _press(key)),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
-class _CalculatorButton extends StatelessWidget {
-  const _CalculatorButton({required this.label, required this.onPressed});
+class _Key extends StatelessWidget {
+  const _Key(this.label, this.onPressed);
 
   final String label;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final isOperator = const ['÷', '×', '−', '+'].contains(label);
-    final isEquals = label == '=';
-    final isUtility = const ['AC', '+/−', '%', '⌫'].contains(label);
-    final background = isEquals
-        ? const Color(0xFF5267D8)
-        : isOperator
+    final equals = label == '=', op = _ops.contains(label);
+    final bg = equals
+        ? _accent
+        : op
         ? const Color(0xFFE7EAFE)
-        : isUtility
+        : _utils.contains(label)
         ? const Color(0xFFE9EBF2)
         : Colors.white;
-    final foreground = isEquals
+    final fg = equals
         ? Colors.white
-        : isOperator
+        : op
         ? const Color(0xFF4358C4)
-        : const Color(0xFF252A3A);
+        : _ink;
 
     return Material(
-      color: background,
+      color: bg,
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         onTap: onPressed,
         borderRadius: BorderRadius.circular(20),
         child: Center(
           child: label == '⌫'
-              ? Icon(Icons.backspace_outlined, color: foreground, size: 23)
+              ? Icon(Icons.backspace_outlined, color: fg, size: 23)
               : Text(
                   label,
                   style: TextStyle(
-                    color: foreground,
+                    color: fg,
                     fontSize: label.length > 2 ? 17 : 23,
                     fontWeight: FontWeight.w600,
                   ),
